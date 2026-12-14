@@ -80,11 +80,15 @@ describe('Canonical Formations & Overlap Validator', () => {
     }
   });
 
-  it('has ZERO overlap faults in all 6 SERVE_FORMATIONS', () => {
+  it('allows serving team players to stand directly in defense/mezőny positions with ZERO overlap faults (FIVB 2025)', () => {
     for (const rot of ROTATION_ORDER) {
       const violations = validateOverlaps(SERVE_FORMATIONS[rot], 'serve');
-      expect(violations, `Overlap fault in ${rot} serve`).toEqual([]);
+      expect(violations, `Unexpected overlap fault in ${rot} serve`).toEqual([]);
     }
+    // In P1 serve, OPP (zone 4) stands at x=80 (right front) and OH1 (zone 2) stands at x=20 (left front) -> legal on serve!
+    expect(SERVE_FORMATIONS.P1[4].x).toBe(80);
+    expect(SERVE_FORMATIONS.P1[2].x).toBe(20);
+    expect(validateOverlaps(SERVE_FORMATIONS.P1, 'serve')).toEqual([]);
   });
 
   it('detects front-back and left-right overlap faults accurately', () => {

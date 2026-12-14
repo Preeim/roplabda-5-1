@@ -300,7 +300,7 @@ export const ExploreView: React.FC = () => {
               <strong className="text-slate-900">1. Kereszt-szabály:</strong> F↔Á, Sz1↔Sz2, C1↔C2 mindig átlósan állnak. Ha te elöl vagy, a párod hátul van.
             </li>
             <li>
-              <strong className="text-slate-900">2. Szomszéd-szabály:</strong> Nyitáskor csak az előtted/mögötted és melletted lévő ember számít, az átlós sosem!
+              <strong className="text-slate-900">2. Szomszéd-szabály:</strong> Nyitásfogadáskor csak az előtted/mögötted és melletted lévő ember számít, az átlós sosem! (Saját nyitásnál nincs álláshiba.)
             </li>
             <li>
               <strong className="text-slate-900">3. Bemozgás (védekező helyek):</strong> Elöl Szélső→4, Center→3, F/Á→2. Hátul Liberó→5, Szélső→6, F/Á→1.

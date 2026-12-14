@@ -209,6 +209,6 @@ export const RECEIVE_PHASES: { id: PhaseId; labelHu: string; shortHu: string }[]
 
 export const SERVE_PHASES: { id: PhaseId; labelHu: string; shortHu: string }[] = [
   { id: 'base', labelHu: '1. Alapállás (Zónák)', shortHu: 'Alap' },
-  { id: 'serve', labelHu: '2. Saját nyitás (Váltásra kész)', shortHu: 'Nyitás' },
-  { id: 'serve_defense', labelHu: '3. Bemozgás védekezésbe', shortHu: 'Védekezés' },
+  { id: 'serve', labelHu: '2. Saját nyitás (Mezőnyben)', shortHu: 'Nyitás' },
+  { id: 'serve_defense', labelHu: '3. Védekezés (nyitó befut)', shortHu: 'Védekezés' },
 ];

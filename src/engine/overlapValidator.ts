@@ -57,21 +57,23 @@ const OVERLAP_RULES: OverlapRule[] = [
 ];
 
 /**
- * Validates FIVB Rule 7.4 positional faults (Álláshiba).
- * On own 'serve', Zone 1 (server behind baseline) is exempt from overlap checks.
+ * Validates FIVB 2025–2028 Rule 7.4 positional faults (Álláshiba).
+ * Under FIVB 2025–2028, only the RECEIVING team is checked for overlap faults;
+ * the serving team's 5 on-court players may already stand in their defense ("mezőny") positions.
  */
 export function validateOverlaps(
   positions: Record<Zone, Point>,
   situation: Situation = 'receive',
   zoneLabels?: Partial<Record<Zone, string>>,
 ): OverlapViolation[] {
+  if (situation === 'serve') {
+    return [];
+  }
+
   const violations: OverlapViolation[] = [];
   const label = (z: Zone) => zoneLabels?.[z] ?? `${formatZoneHu(z)} játékos`;
 
   for (const rule of OVERLAP_RULES) {
-    if (situation === 'serve' && (rule.fromZone === 1 || rule.toZone === 1)) {
-      continue;
-    }
     const pFrom = positions[rule.fromZone];
     const pTo = positions[rule.toZone];
     if (!pFrom || !pTo) continue;
@@ -94,15 +96,19 @@ export function validateOverlaps(
 
 /**
  * Computes the legal court bounding box for a specific zone given the other 5 players' positions.
- * Used to visually highlight the valid green area during "Húzd magad a helyedre!" Learning mode.
+ * On own 'serve' (FIVB 2025–2028), Zone 1 must be behind the baseline, while the other 5 players
+ * may stand anywhere on court.
  */
 export function getLegalBoundsForZone(
   zone: Zone,
   positions: Record<Zone, Point>,
   situation: Situation = 'receive',
 ): LegalBounds {
-  if (situation === 'serve' && zone === 1) {
-    return { minX: 4, maxX: 96, minY: 102, maxY: 112 };
+  if (situation === 'serve') {
+    if (zone === 1) {
+      return { minX: 4, maxX: 96, minY: 102, maxY: 112 };
+    }
+    return { minX: 4, maxX: 96, minY: 5, maxY: 96 };
   }
 
   const neighbors = getZoneNeighbors(zone);
@@ -113,16 +119,16 @@ export function getLegalBoundsForZone(
   let minY = 5;
   let maxY = 96;
 
-  if (neighbors.left && !(situation === 'serve' && neighbors.left === 1)) {
+  if (neighbors.left) {
     minX = Math.max(minX, positions[neighbors.left].x + pad);
   }
-  if (neighbors.right && !(situation === 'serve' && neighbors.right === 1)) {
+  if (neighbors.right) {
     maxX = Math.min(maxX, positions[neighbors.right].x - pad);
   }
-  if (neighbors.front && !(situation === 'serve' && neighbors.front === 1)) {
+  if (neighbors.front) {
     minY = Math.max(minY, positions[neighbors.front].y + pad);
   }
-  if (neighbors.back && !(situation === 'serve' && neighbors.back === 1)) {
+  if (neighbors.back) {
     maxY = Math.min(maxY, positions[neighbors.back].y - pad);
   }
 
@@ -133,10 +139,10 @@ export function getNeighborEdgesForZone(
   zone: Zone,
   situation: Situation = 'receive',
 ): Array<{ fromZone: Zone; toZone: Zone; axis: 'x' | 'y' }> {
-  return OVERLAP_RULES.filter((r) => {
-    if (situation === 'serve' && (r.fromZone === 1 || r.toZone === 1)) {
-      return false;
-    }
-    return r.fromZone === zone || r.toZone === zone;
-  }).map(({ fromZone, toZone, axis }) => ({ fromZone, toZone, axis }));
+  if (situation === 'serve') {
+    return [];
+  }
+  return OVERLAP_RULES.filter(
+    (r) => r.fromZone === zone || r.toZone === zone,
+  ).map(({ fromZone, toZone, axis }) => ({ fromZone, toZone, axis }));
 }

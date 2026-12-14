@@ -53,7 +53,7 @@ export const EXAM_PHASE_META: Record<
     labelHu: 'Nyitás',
     shortHu: 'Nyitás',
     situation: 'serve',
-    checkOverlap: true,
+    checkOverlap: false,
   },
 };
 
@@ -92,7 +92,7 @@ export function generateMasteryExam(
           ? 'Az ellenfél nyit. Állj a szabályos nyitásfogadási helyedre!'
           : zone === 1
           ? 'Te nyitsz az 1-esből! Állj ki a nyitózónába az alapvonal mögé.'
-          : 'Mi nyitunk! Állj a váltásra kész, álláshiba-mentes helyedre.';
+          : 'Mi nyitunk! Saját nyitásnál nincs álláshiba – állj be egyből a védekező (mezőny / blokk) helyedre!';
 
       tasks.push({
         id: `${role}-${rotation}-${phase}`,
@@ -232,7 +232,7 @@ export function generateTeamExam(
       const instructionHu =
         phase === 'receive'
           ? 'Állítsd be mind a 6 játékost a 3 fős nyitásfogadási felállásba (0 álláshiba)!'
-          : 'Mi nyitunk! Húzd ki az 1-es nyitót az alapvonal mögé, a többieket pedig váltásra készen!';
+          : 'Mi nyitunk! Húzd ki az 1-es nyitót az alapvonal mögé, a többi 5 játékost pedig egyből a védekező (mezőny / blokk) helyére!';
 
       tasks.push({
         id: `team-${rotation}-${phase}`,

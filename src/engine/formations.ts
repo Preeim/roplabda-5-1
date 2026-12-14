@@ -79,63 +79,65 @@ export const RECEIVE_FORMATIONS: Record<RotationId, Record<Zone, Point>> = {
 };
 
 /**
- * Own Serve formations (stacking / ready to switch to home defense zones as soon as ball is contacted).
- * Zone 1 is server behind baseline (y = 107).
+ * Own Serve formations under FIVB 2025–2028 Rule 7.4:
+ * The serving team has NO positional/overlap faults, so the 5 on-court players already
+ * stand directly in their defense ("mezőny" / blocking) positions before the serve!
+ * Only Zone 1 (server) stands behind the baseline (y = 107), aligned with their defense zone.
  */
 export const SERVE_FORMATIONS: Record<RotationId, Record<Zone, Point>> = {
-  // P1: 1=S(serves), 2=OH1, 3=MB1, 4=OPP, 5=OH2, 6=L -> Front switches OPP<->OH1, Back switches OH2<->L
+  // P1: 1=S(serves -> 1), 2=OH1(->4), 3=MB1(->3), 4=OPP(->2), 5=OH2(->6), 6=L(->5)
   P1: {
-    4: { x: 44, y: 14 }, // OPP shifts toward center-right to switch to 2
-    3: { x: 54, y: 14 }, // MB1 stays middle (3)
-    2: { x: 64, y: 14 }, // OH1 shifts toward center to switch to 4
-    5: { x: 36, y: 62 }, // OH2 shifts right to switch to 6
-    6: { x: 46, y: 62 }, // L shifts left to switch to 5
-    1: { x: 82, y: 107 }, // S serves from right back -> runs to 1
+    4: { x: 80, y: 14 }, // OPP already at 2
+    3: { x: 50, y: 14 }, // MB1 already at 3
+    2: { x: 20, y: 14 }, // OH1 already at 4
+    5: { x: 50, y: 78 }, // OH2 already in mezőny 6
+    6: { x: 20, y: 68 }, // L already in mezőny 5
+    1: { x: 80, y: 107 }, // S serves from right back -> steps into 1
   },
-  // P6: 1=OH1(serves), 2=MB1, 3=OPP, 4=OH2, 5=L, 6=S -> Front switches OPP<->MB1, Back S->1, OH1->6
+  // P6: 1=OH1(serves -> 6), 2=MB1(->3), 3=OPP(->2), 4=OH2(->4), 5=L(->5), 6=S(->1)
   P6: {
-    4: { x: 24, y: 14 }, // OH2 already at 4!
-    3: { x: 56, y: 14 }, // OPP shifts right toward 2
-    2: { x: 66, y: 14 }, // MB1 shifts left toward 3
-    5: { x: 24, y: 64 }, // L already at 5!
-    6: { x: 70, y: 62 }, // S shifts right toward 1
-    1: { x: 54, y: 107 }, // OH1 serves from center-right -> steps into 6
+    4: { x: 20, y: 14 }, // OH2 already at 4
+    3: { x: 80, y: 14 }, // OPP already at 2
+    2: { x: 50, y: 14 }, // MB1 already at 3
+    5: { x: 20, y: 68 }, // L already in mezőny 5
+    6: { x: 80, y: 68 }, // S already in mezőny 1
+    1: { x: 50, y: 107 }, // OH1 serves from center -> steps into 6
   },
-  // P5: 1=MB1(serves), 2=OPP, 3=OH2, 4=MB2, 5=S, 6=OH1 -> Front switches MB2<->OH2, Back S->1, MB1->5
+  // P5: 1=MB1(serves -> 5), 2=OPP(->2), 3=OH2(->4), 4=MB2(->3), 5=S(->1), 6=OH1(->6)
   P5: {
-    4: { x: 34, y: 14 }, // MB2 shifts right toward 3
-    3: { x: 44, y: 14 }, // OH2 shifts left toward 4
-    2: { x: 78, y: 14 }, // OPP already at 2!
-    5: { x: 46, y: 62 }, // S shifts right toward 1
-    6: { x: 56, y: 64 }, // OH1 already near 6!
-    1: { x: 30, y: 107 }, // MB1 serves from left-back -> runs to 5
+    4: { x: 50, y: 14 }, // MB2 already at 3
+    3: { x: 20, y: 14 }, // OH2 already at 4
+    2: { x: 80, y: 14 }, // OPP already at 2
+    5: { x: 80, y: 68 }, // S already in mezőny 1
+    6: { x: 50, y: 78 }, // OH1 already in mezőny 6
+    1: { x: 20, y: 107 }, // MB1 serves from left back -> steps into 5
   },
-  // P4: 1=OPP(serves), 2=OH2, 3=MB2, 4=S, 5=OH1, 6=L -> Front S<->OH2, Back OH1<->L
+  // P4: 1=OPP(serves -> 1), 2=OH2(->4), 3=MB2(->3), 4=S(->2), 5=OH1(->6), 6=L(->5)
   P4: {
-    4: { x: 44, y: 14 }, // S shifts right toward 2
-    3: { x: 54, y: 14 }, // MB2 stays middle (3)
-    2: { x: 64, y: 14 }, // OH2 shifts left toward 4
-    5: { x: 36, y: 62 }, // OH1 shifts right toward 6
-    6: { x: 46, y: 62 }, // L shifts left toward 5
-    1: { x: 82, y: 107 }, // OPP serves from right -> runs to 1
+    4: { x: 80, y: 14 }, // S already at 2
+    3: { x: 50, y: 14 }, // MB2 already at 3
+    2: { x: 20, y: 14 }, // OH2 already at 4
+    5: { x: 50, y: 78 }, // OH1 already in mezőny 6
+    6: { x: 20, y: 68 }, // L already in mezőny 5
+    1: { x: 80, y: 107 }, // OPP serves from right back -> steps into 1
   },
-  // P3: 1=OH2(serves), 2=MB2, 3=S, 4=OH1, 5=L, 6=OPP -> Front S<->MB2, Back OPP->1, OH2->6
+  // P3: 1=OH2(serves -> 6), 2=MB2(->3), 3=S(->2), 4=OH1(->4), 5=L(->5), 6=OPP(->1)
   P3: {
-    4: { x: 24, y: 14 }, // OH1 already at 4!
-    3: { x: 56, y: 14 }, // S shifts right toward 2
-    2: { x: 66, y: 14 }, // MB2 shifts left toward 3
-    5: { x: 24, y: 64 }, // L already at 5!
-    6: { x: 70, y: 62 }, // OPP shifts right toward 1
-    1: { x: 54, y: 107 }, // OH2 serves from center-right -> steps into 6
+    4: { x: 20, y: 14 }, // OH1 already at 4
+    3: { x: 80, y: 14 }, // S already at 2
+    2: { x: 50, y: 14 }, // MB2 already at 3
+    5: { x: 20, y: 68 }, // L already in mezőny 5
+    6: { x: 80, y: 68 }, // OPP already in mezőny 1
+    1: { x: 50, y: 107 }, // OH2 serves from center -> steps into 6
   },
-  // P2: 1=MB2(serves), 2=S, 3=OH1, 4=MB1, 5=OPP, 6=OH2 -> Front MB1<->OH1, Back OPP->1, MB2->5
+  // P2: 1=MB2(serves -> 5), 2=S(->2), 3=OH1(->4), 4=MB1(->3), 5=OPP(->1), 6=OH2(->6)
   P2: {
-    4: { x: 34, y: 14 }, // MB1 shifts right toward 3
-    3: { x: 44, y: 14 }, // OH1 shifts left toward 4
-    2: { x: 78, y: 14 }, // S already at 2!
-    5: { x: 46, y: 62 }, // OPP shifts right toward 1
-    6: { x: 56, y: 64 }, // OH2 already near 6!
-    1: { x: 30, y: 107 }, // MB2 serves from left-back -> runs to 5
+    4: { x: 50, y: 14 }, // MB1 already at 3
+    3: { x: 20, y: 14 }, // OH1 already at 4
+    2: { x: 80, y: 14 }, // S already at 2
+    5: { x: 80, y: 68 }, // OPP already in mezőny 1
+    6: { x: 50, y: 78 }, // OH2 already in mezőny 6
+    1: { x: 20, y: 107 }, // MB2 serves from left back -> steps into 5
   },
 };
 
@@ -303,12 +305,9 @@ export function getRolePhaseTip(
 
   if (phase === 'serve') {
     if (zone === 1) {
-      return `${playerName}: te nyitsz az 1-esből! Amint elütötted a labdát, fuss be a védekező helyedre (${homeZoneLabel}).`;
+      return `${playerName}: te nyitsz az 1-esből! Nyitás után fuss be a védekező helyedre (${homeZoneLabel}).`;
     }
-    if (zone === homeZone) {
-      return `${playerName}: már a védekező helyeden (${homeZoneLabel}) állsz – nem is kell váltanod nyitás után!`;
-    }
-    return `${playerName}: készülj a cserére – amint a nyitó elüti a labdát, válts át a védekező helyedre (${homeZoneLabel})!`;
+    return `${playerName}: saját nyitásnál nincs álláshiba, így már a nyitás előtt beállhatsz a védekező helyedre (${homeZoneLabel})!`;
   }
 
   // defense / serve_defense
