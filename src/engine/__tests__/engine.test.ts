@@ -11,7 +11,12 @@ import {
   SERVE_FORMATIONS,
 } from '../formations';
 import { getLegalBoundsForZone, validateOverlaps } from '../overlapValidator';
-import { evaluateExamTask, generateMasteryExam } from '../examGenerator';
+import {
+  evaluateExamTask,
+  evaluateTeamExamTask,
+  generateMasteryExam,
+  generateTeamExam,
+} from '../examGenerator';
 import { ROTATION_ORDER } from '../types';
 
 describe('5-1 Rotation Engine', () => {
@@ -87,20 +92,20 @@ describe('Canonical Formations & Overlap Validator', () => {
 });
 
 describe('100% Mastery Exam Generator & Evaluator', () => {
-  it('generates all 24 tasks for a full-court role (S) across 6 rotations × 4 phases', () => {
-    const tasks = generateMasteryExam('S', true, 'full', false);
-    expect(tasks.length).toBe(24);
-    // Every canonical target point must pass its own evaluation cleanly!
+  it('generates sequential Nyitásfogadás + Nyitás tasks (12) for a full-court role (S)', () => {
+    const tasks = generateMasteryExam('S', true, 'both');
+    expect(tasks.length).toBe(12);
+    expect(tasks.slice(0, 6).map((t) => t.rotation)).toEqual(ROTATION_ORDER);
+    expect(tasks.slice(6, 12).map((t) => t.rotation)).toEqual(ROTATION_ORDER);
     for (const t of tasks) {
       const res = evaluateExamTask(t, t.targetPoint, true, (r) => r);
       expect(res.passed, `Canonical point failed for ${t.id}: ${res.feedbackHu}`).toBe(true);
     }
   });
 
-  it('generates only on-court tasks for Libero (L) in 7-player mode', () => {
-    const tasks = generateMasteryExam('L', true, 'full', false);
-    // Libero is in 6 receive rotations? Wait: in 5-1, MB1 is back row in 3 rotations and MB2 is back row in the other 3 -> L is in ALL 6 receive/attack/defense rotations (18) + 4 serve rotations (excludes P5 & P2 where MB serves) = 22!
-    expect(tasks.length).toBe(22);
+  it('generates only on-court tasks for Libero (L) in 7-player mode (6 receive + 4 serve = 10)', () => {
+    const tasks = generateMasteryExam('L', true, 'both');
+    expect(tasks.length).toBe(10);
     for (const t of tasks) {
       const res = evaluateExamTask(t, t.targetPoint, true, (r) => r);
       expect(res.passed, `Canonical point failed for ${t.id}`).toBe(true);
@@ -108,11 +113,31 @@ describe('100% Mastery Exam Generator & Evaluator', () => {
   });
 
   it('fails an exam task when placed in an overlap fault position', () => {
-    const tasks = generateMasteryExam('S', true, 'full', false);
+    const tasks = generateMasteryExam('S', true, 'receive');
     const p1Receive = tasks.find((t) => t.rotation === 'P1' && t.phase === 'receive')!;
-    // Put Setter in front of Zone 2 (OH1) -> guaranteed overlap fault
     const res = evaluateExamTask(p1Receive, { x: 86, y: 20 }, true, (r) => r);
     expect(res.passed).toBe(false);
     expect(res.overlapOk).toBe(false);
+  });
+
+  it('generates and grades sequential full-team (all 6 players) exam tasks accurately', () => {
+    const tasks = generateTeamExam(true, 'both');
+    expect(tasks.length).toBe(12);
+    expect(tasks.slice(0, 6).map((t) => t.rotation)).toEqual(ROTATION_ORDER);
+    for (const t of tasks) {
+      const ok = evaluateTeamExamTask(t, t.targetPositions, true, (r) => r);
+      expect(ok.passed, `Canonical team positions failed for ${t.id}`).toBe(true);
+      expect(ok.correctZones.length).toBe(6);
+    }
+
+    const p1Receive = tasks.find((t) => t.rotation === 'P1' && t.phase === 'receive')!;
+    const broken = {
+      ...p1Receive.targetPositions,
+      4: { x: 50, y: 80 },
+    };
+    const failRes = evaluateTeamExamTask(p1Receive, broken, true, (r) => r);
+    expect(failRes.passed).toBe(false);
+    expect(failRes.overlapOk).toBe(false);
+    expect(failRes.wrongZones).toContain(4);
   });
 });

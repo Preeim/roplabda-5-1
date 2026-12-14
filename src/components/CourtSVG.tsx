@@ -21,10 +21,15 @@ export interface CourtSVGProps {
   situation?: Situation;
   violations?: OverlapViolation[];
   draggableZone?: Zone | null;
+  /** When true, all 6 player tokens on court can be dragged */
+  draggableAll?: boolean;
   onDragPosition?: (zone: Zone, nextPoint: Point) => void;
+  onActiveDragZoneChange?: (zone: Zone | null) => void;
   legalBounds?: LegalBounds | null;
   targetGhost?: { point: Point; label: string } | null;
+  targetGhosts?: Array<{ point: Point; label: string }>;
   highlightedFaultZone?: Zone | null;
+  wrongZones?: Zone[];
 }
 
 const COURT_X = 60;
@@ -68,10 +73,14 @@ export const CourtSVG: React.FC<CourtSVGProps> = ({
   situation = 'receive',
   violations = [],
   draggableZone = null,
+  draggableAll = false,
   onDragPosition,
+  onActiveDragZoneChange,
   legalBounds = null,
   targetGhost = null,
+  targetGhosts = [],
   highlightedFaultZone = null,
+  wrongZones = [],
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [draggingZone, setDraggingZone] = useState<Zone | null>(null);
@@ -86,11 +95,15 @@ export const CourtSVG: React.FC<CourtSVGProps> = ({
     return fromSvg(svgX, svgY);
   };
 
+  const canDragZone = (zone: Zone) =>
+    Boolean(onDragPosition) && (draggableAll || draggableZone === zone);
+
   const handlePointerDown = (zone: Zone, e: React.PointerEvent<SVGGElement>) => {
-    if (draggableZone === zone && onDragPosition) {
+    if (canDragZone(zone)) {
       e.stopPropagation();
       e.currentTarget.setPointerCapture(e.pointerId);
       setDraggingZone(zone);
+      onActiveDragZoneChange?.(zone);
       return;
     }
     if (onSelectZone) {
@@ -112,10 +125,11 @@ export const CourtSVG: React.FC<CourtSVGProps> = ({
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
       setDraggingZone(null);
+      onActiveDragZoneChange?.(null);
     }
   };
 
-  const activeNeighborZone = draggableZone ?? focusedZone ?? null;
+  const activeNeighborZone = draggingZone ?? draggableZone ?? focusedZone ?? null;
   const neighborEdges =
     showNeighbors && activeNeighborZone
       ? getNeighborEdgesForZone(activeNeighborZone, situation)
@@ -367,31 +381,31 @@ export const CourtSVG: React.FC<CourtSVGProps> = ({
             );
           })}
 
-        {/* Ghost target marker */}
-        {targetGhost && (() => {
-          const g = toSvg(targetGhost.point);
+        {/* Ghost target markers (single or multiple) */}
+        {[...(targetGhost ? [targetGhost] : []), ...targetGhosts].map((ghost, idx) => {
+          const g = toSvg(ghost.point);
           return (
-            <g transform={`translate(${g.x}, ${g.y})`} pointerEvents="none">
+            <g key={`ghost-${ghost.label}-${idx}`} transform={`translate(${g.x}, ${g.y})`} pointerEvents="none">
               <circle
-                r="48"
+                r="46"
                 fill="#16a34a"
-                fillOpacity="0.22"
+                fillOpacity="0.2"
                 stroke="#15803d"
-                strokeWidth="5"
+                strokeWidth="4.5"
                 strokeDasharray="10 6"
               />
               <text
                 y="6"
                 textAnchor="middle"
                 fill="#14532d"
-                fontSize="20"
+                fontSize="19"
                 fontWeight="800"
               >
-                {targetGhost.label}
+                {ghost.label}
               </text>
             </g>
           );
-        })()}
+        })}
 
         {/* Player Tokens */}
         {slots.map((slot) => {
@@ -399,11 +413,12 @@ export const CourtSVG: React.FC<CourtSVGProps> = ({
           const meta = ROLE_META[slot.activeRole];
           const playerName = getPlayerName(slot.activeRole);
           const isFocused = focusedZone === slot.zone;
-          const isDraggable = draggableZone === slot.zone;
+          const isDraggable = canDragZone(slot.zone);
           const isDragging = draggingZone === slot.zone;
-          const isDimmed = focusedZone != null && !isFocused && draggableZone == null;
+          const isDimmed = focusedZone != null && !isFocused && draggableZone == null && !draggableAll;
           const isFault =
             highlightedFaultZone === slot.zone ||
+            wrongZones.includes(slot.zone) ||
             violations.some((v) => v.fromZone === slot.zone || v.toZone === slot.zone);
 
           return (
@@ -420,7 +435,7 @@ export const CourtSVG: React.FC<CourtSVGProps> = ({
               onPointerUp={(e) => handlePointerUp(slot.zone, e)}
               onPointerCancel={(e) => handlePointerUp(slot.zone, e)}
             >
-              {(isFocused || isDraggable || isFault) && (
+              {(isFocused || (!draggableAll && isDraggable) || isDragging || isFault) && (
                 <circle
                   r={isDraggable ? 55 : 50}
                   fill="none"

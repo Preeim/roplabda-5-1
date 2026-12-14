@@ -1,4 +1,5 @@
 import {
+  OverlapViolation,
   PhaseId,
   Point,
   RoleId,
@@ -8,11 +9,12 @@ import {
   Situation,
   Zone,
 } from './types';
-import { getCourtSlots, getZoneForRole } from './rotationEngine';
-import { getFormationPositions, getRolePhaseTip } from './formations';
+import { ALL_ZONES, getCourtSlots, getZoneForRole } from './rotationEngine';
+import { BASE_ZONE_POSITIONS, getFormationPositions, getRolePhaseTip } from './formations';
 import { validateOverlaps } from './overlapValidator';
 
-export type ExamPhase = 'receive' | 'attack' | 'serve' | 'defense';
+export type ExamPhase = 'receive' | 'serve';
+export type ExamPreset = 'receive' | 'serve' | 'both';
 
 export interface ExamTask {
   id: string;
@@ -23,11 +25,8 @@ export interface ExamTask {
   zone: Zone;
   phaseLabelHu: string;
   instructionHu: string;
-  /** Canonical target point for the user's role */
   targetPoint: Point;
-  /** All 6 canonical positions (teammates stay at these positions) */
   canonicalPositions: Record<Zone, Point>;
-  /** Whether FIVB overlap validation applies to this phase */
   checkOverlap: boolean;
 }
 
@@ -45,55 +44,42 @@ export const EXAM_PHASE_META: Record<
   { labelHu: string; shortHu: string; situation: Situation; checkOverlap: boolean }
 > = {
   receive: {
-    labelHu: 'Nyitásfogadás (nyitás pillanata)',
-    shortHu: 'Fogadás',
+    labelHu: 'Nyitásfogadás',
+    shortHu: 'Nyitásfogadás',
     situation: 'receive',
     checkOverlap: true,
   },
-  attack: {
-    labelHu: 'Feladás / Támadás (bemozgás)',
-    shortHu: 'Támadás',
-    situation: 'receive',
-    checkOverlap: false,
-  },
   serve: {
-    labelHu: 'Saját nyitás (váltásra készen)',
+    labelHu: 'Nyitás',
     shortHu: 'Nyitás',
     situation: 'serve',
     checkOverlap: true,
   },
-  defense: {
-    labelHu: 'Védekezés (otthoni hely)',
-    shortHu: 'Védekezés',
-    situation: 'receive',
-    checkOverlap: false,
-  },
 };
 
-const ALL_EXAM_PHASES: ExamPhase[] = ['receive', 'attack', 'serve', 'defense'];
-const CORE_EXAM_PHASES: ExamPhase[] = ['receive', 'defense'];
-
-export type ExamScope = 'full' | 'core';
+function phasesForPreset(preset: ExamPreset): ExamPhase[] {
+  if (preset === 'receive') return ['receive'];
+  if (preset === 'serve') return ['serve'];
+  return ['receive', 'serve'];
+}
 
 /**
- * Generates a deterministic, complete exam covering EVERY rotation where `role` is on court
- * across either all 4 match phases ('full') or the 2 core phases ('core': receive + defense).
- * Passing 100% in 'full' mode mathematically proves the player knows every match position for their role.
+ * Generates a sequential (P1 -> P6 -> P5 -> P4 -> P3 -> P2) exam for a single role
+ * covering Nyitásfogadás and/or Nyitás.
  */
 export function generateMasteryExam(
   role: RoleId,
   useLibero: boolean,
-  scope: ExamScope = 'full',
-  shuffle = true,
+  preset: ExamPreset = 'both',
 ): ExamTask[] {
-  const phases = scope === 'full' ? ALL_EXAM_PHASES : CORE_EXAM_PHASES;
+  const phases = phasesForPreset(preset);
   const tasks: ExamTask[] = [];
 
-  for (const rotation of ROTATION_ORDER) {
-    for (const phase of phases) {
-      const meta = EXAM_PHASE_META[phase];
+  for (const phase of phases) {
+    const meta = EXAM_PHASE_META[phase];
+    for (const rotation of ROTATION_ORDER) {
       const zone = getZoneForRole(rotation, role, useLibero, meta.situation);
-      if (zone === null) continue; // Role is on bench in this rotation/situation (e.g. MB subbed by Libero)
+      if (zone === null) continue;
 
       const canonicalPositions = getFormationPositions(
         rotation,
@@ -101,19 +87,12 @@ export function generateMasteryExam(
         useLibero,
       );
 
-      let instructionHu = '';
-      if (phase === 'receive') {
-        instructionHu = `Az ellenfél nyit. Állj a szabályos és jó nyitásfogadási helyedre!`;
-      } else if (phase === 'attack') {
-        instructionHu = `Megvan a fogadás! Hova mozogsz be feladáshoz / támadáshoz?`;
-      } else if (phase === 'serve') {
-        instructionHu =
-          zone === 1
-            ? `Te nyitsz az 1-esből! Állj ki a nyitózónába az alapvonal mögé.`
-            : `Mi nyitunk! Állj a váltásra kész, álláshiba-mentes helyedre.`;
-      } else {
-        instructionHu = `Átment a labda! Fuss az otthoni védekező helyedre.`;
-      }
+      const instructionHu =
+        phase === 'receive'
+          ? 'Az ellenfél nyit. Állj a szabályos nyitásfogadási helyedre!'
+          : zone === 1
+          ? 'Te nyitsz az 1-esből! Állj ki a nyitózónába az alapvonal mögé.'
+          : 'Mi nyitunk! Állj a váltásra kész, álláshiba-mentes helyedre.';
 
       tasks.push({
         id: `${role}-${rotation}-${phase}`,
@@ -131,20 +110,9 @@ export function generateMasteryExam(
     }
   }
 
-  if (!shuffle) return tasks;
-  // Fisher-Yates shuffle so the player can't rely on sequential rotation order
-  const arr = [...tasks];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
+  return tasks;
 }
 
-/**
- * Evaluates the user's placed position for an ExamTask.
- * Pre-contact phases require 0 FIVB overlap faults AND tactical proximity.
- */
 export function evaluateExamTask(
   task: ExamTask,
   userPoint: Point,
@@ -167,7 +135,6 @@ export function evaluateExamTask(
     : [];
   const overlapOk = violations.length === 0;
 
-  // Server in Zone 1 on own serve just needs to be behind the baseline (y >= 100)
   const isServingZone1 = task.phase === 'serve' && task.zone === 1;
   const dist = Math.hypot(
     userPoint.x - task.targetPoint.x,
@@ -214,5 +181,138 @@ export function evaluateExamTask(
       ? 'Nyitásnál az alapvonal mögött (a nyitózónában) kell állnod!'
       : 'Szabályos, de nem az ideális taktikai helyen állsz. Nézd meg a zöld CÉL kört!',
     tipHu,
+  };
+}
+
+// ============================================================================
+// FULL-TEAM EXAM ("Mind a 6 játékost a jó helyre!")
+// ============================================================================
+
+export interface TeamExamTask {
+  id: string;
+  rotation: RotationId;
+  situation: Situation;
+  phase: ExamPhase;
+  phaseLabelHu: string;
+  instructionHu: string;
+  startPositions: Record<Zone, Point>;
+  targetPositions: Record<Zone, Point>;
+  checkOverlap: boolean;
+}
+
+export interface TeamExamEvaluation {
+  passed: boolean;
+  overlapOk: boolean;
+  violations: OverlapViolation[];
+  correctZones: Zone[];
+  wrongZones: Zone[];
+  feedbackHu: string;
+}
+
+/**
+ * Generates a sequential (P1 -> P6 -> P5 -> P4 -> P3 -> P2) full-team exam
+ * where all 6 players must be placed for Nyitásfogadás and/or Nyitás.
+ */
+export function generateTeamExam(
+  useLibero: boolean,
+  preset: ExamPreset = 'both',
+): TeamExamTask[] {
+  const phases = phasesForPreset(preset);
+  const tasks: TeamExamTask[] = [];
+
+  for (const phase of phases) {
+    const meta = EXAM_PHASE_META[phase];
+    for (const rotation of ROTATION_ORDER) {
+      const targetPositions = getFormationPositions(
+        rotation,
+        phase as PhaseId,
+        useLibero,
+      );
+
+      const instructionHu =
+        phase === 'receive'
+          ? 'Állítsd be mind a 6 játékost a 3 fős nyitásfogadási felállásba (0 álláshiba)!'
+          : 'Mi nyitunk! Húzd ki az 1-es nyitót az alapvonal mögé, a többieket pedig váltásra készen!';
+
+      tasks.push({
+        id: `team-${rotation}-${phase}`,
+        rotation,
+        situation: meta.situation,
+        phase,
+        phaseLabelHu: meta.labelHu,
+        instructionHu,
+        startPositions: {
+          1: { ...BASE_ZONE_POSITIONS[1] },
+          2: { ...BASE_ZONE_POSITIONS[2] },
+          3: { ...BASE_ZONE_POSITIONS[3] },
+          4: { ...BASE_ZONE_POSITIONS[4] },
+          5: { ...BASE_ZONE_POSITIONS[5] },
+          6: { ...BASE_ZONE_POSITIONS[6] },
+        },
+        targetPositions,
+        checkOverlap: meta.checkOverlap,
+      });
+    }
+  }
+
+  return tasks;
+}
+
+export function evaluateTeamExamTask(
+  task: TeamExamTask,
+  userPositions: Record<Zone, Point>,
+  useLibero: boolean,
+  getPlayerName: (role: RoleId) => string,
+): TeamExamEvaluation {
+  const slots = getCourtSlots(task.rotation, useLibero, task.situation);
+  const zoneLabels: Partial<Record<Zone, string>> = {};
+  for (const s of slots) {
+    zoneLabels[s.zone] = `${getPlayerName(s.activeRole)} (${ROLE_META[s.activeRole].shortHu})`;
+  }
+
+  const violations = task.checkOverlap
+    ? validateOverlaps(userPositions, task.situation, zoneLabels)
+    : [];
+  const overlapOk = violations.length === 0;
+
+  const correctZones: Zone[] = [];
+  const wrongZones: Zone[] = [];
+
+  for (const zone of ALL_ZONES) {
+    const u = userPositions[zone];
+    const t = task.targetPositions[zone];
+    const isServingZone1 = task.phase === 'serve' && zone === 1;
+    const dist = Math.hypot(u.x - t.x, u.y - t.y);
+    const zoneInViolation = violations.some(
+      (v) => v.fromZone === zone || v.toZone === zone,
+    );
+    const tacticalOk = isServingZone1 ? u.y >= 99 : dist <= 23;
+
+    if (tacticalOk && !zoneInViolation) {
+      correctZones.push(zone);
+    } else {
+      wrongZones.push(zone);
+    }
+  }
+
+  const passed = overlapOk && wrongZones.length === 0;
+
+  let feedbackHu = '';
+  if (passed) {
+    feedbackHu = 'Tökéletes! Mind a 6 játékos szabályosan és a jó helyen áll!';
+  } else if (!overlapOk) {
+    feedbackHu = `Álláshiba! ${violations[0].message} (${correctZones.length}/6 játékos jó helyen)`;
+  } else {
+    const wrongNames = wrongZones.map((z) => zoneLabels[z] ?? `Z${z}`).join(', ');
+    feedbackHu = `${correctZones.length}/6 játékos jó helyen. Még pontatlan: ${wrongNames}.`;
+  }
+
+  return {
+    passed,
+    overlapOk,
+    violations,
+    correctZones,
+    wrongZones,
+    feedbackHu,
   };
 }

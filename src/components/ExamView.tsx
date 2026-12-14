@@ -4,7 +4,9 @@ import {
   CheckCircle2,
   Play,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
+  Users,
   XCircle,
 } from 'lucide-react';
 import {
@@ -18,24 +20,39 @@ import { getCourtSlots } from '../engine/rotationEngine';
 import { getLegalBoundsForZone, validateOverlaps } from '../engine/overlapValidator';
 import {
   evaluateExamTask,
+  evaluateTeamExamTask,
   EXAM_PHASE_META,
   ExamEvaluation,
   ExamPhase,
+  ExamPreset,
   ExamTask,
   generateMasteryExam,
+  generateTeamExam,
+  TeamExamEvaluation,
+  TeamExamTask,
 } from '../engine/examGenerator';
 import { useAppState } from '../context/AppStateContext';
 import { CourtSVG } from './CourtSVG';
 
 const ALL_ROLES: RoleId[] = ['S', 'OPP', 'OH1', 'OH2', 'MB1', 'MB2', 'L'];
-const MATRIX_PHASES: ExamPhase[] = ['receive', 'attack', 'serve', 'defense'];
+const MATRIX_PHASES: ExamPhase[] = ['receive', 'serve'];
 
+type ExamKind = 'single' | 'team';
 type ExamStage = 'setup' | 'running' | 'summary';
 
-interface TaskRecord {
-  task: ExamTask;
+interface ExamRecord {
+  rotation: ExamTask['rotation'];
+  phase: ExamPhase;
   passed: boolean;
+  singleTask?: ExamTask;
+  teamTask?: TeamExamTask;
 }
+
+const EXAM_PRESETS: Array<{ id: ExamPreset; labelHu: string }> = [
+  { id: 'receive', labelHu: 'Nyitásfogadás' },
+  { id: 'serve', labelHu: 'Nyitás' },
+  { id: 'both', labelHu: 'Mindkettő (Fogadás + Nyitás)' },
+];
 
 export const ExamView: React.FC = () => {
   const {
@@ -48,202 +65,365 @@ export const ExamView: React.FC = () => {
   } = useAppState();
 
   const activeRole: RoleId = focusedRole ?? 'S';
+  const [examKind, setExamKind] = useState<ExamKind>('single');
+  const [preset, setPreset] = useState<ExamPreset>('both');
   const [stage, setStage] = useState<ExamStage>('setup');
   const [withHints, setWithHints] = useState<boolean>(false);
   const [isRetryRun, setIsRetryRun] = useState<boolean>(false);
 
-  const [tasks, setTasks] = useState<ExamTask[]>([]);
-  const [index, setIndex] = useState<number>(0);
+  // Single-player state
+  const [singleTasks, setSingleTasks] = useState<ExamTask[]>([]);
   const [userPos, setUserPos] = useState<Point>({ x: 50, y: 50 });
-  const [evaluation, setEvaluation] = useState<ExamEvaluation | null>(null);
-  const [records, setRecords] = useState<TaskRecord[]>([]);
+  const [singleEval, setSingleEval] = useState<ExamEvaluation | null>(null);
 
-  const currentTask = tasks[index] ?? null;
+  // Full-team (6-player) state
+  const [teamTasks, setTeamTasks] = useState<TeamExamTask[]>([]);
+  const [teamPositions, setTeamPositions] = useState<Record<Zone, Point> | null>(null);
+  const [activeDragZone, setActiveDragZone] = useState<Zone | null>(null);
+  const [teamEval, setTeamEval] = useState<TeamExamEvaluation | null>(null);
+  const [showIdealSolution, setShowIdealSolution] = useState<boolean>(false);
 
-  const startExam = (customTasks?: ExamTask[], retryMode = false) => {
-    const generated =
-      customTasks ?? generateMasteryExam(activeRole, useLibero, 'full', true);
-    setTasks(generated);
+  // Shared progress
+  const [index, setIndex] = useState<number>(0);
+  const [records, setRecords] = useState<ExamRecord[]>([]);
+
+  const totalTasks = examKind === 'single' ? singleTasks.length : teamTasks.length;
+  const currentSingle = examKind === 'single' ? singleTasks[index] ?? null : null;
+  const currentTeam = examKind === 'team' ? teamTasks[index] ?? null : null;
+
+  const startSingleExam = (customTasks?: ExamTask[], retryMode = false) => {
+    const generated = customTasks ?? generateMasteryExam(activeRole, useLibero, preset);
+    setExamKind('single');
+    setSingleTasks(generated);
     setIndex(0);
     setUserPos({ x: 50, y: 50 });
-    setEvaluation(null);
+    setSingleEval(null);
+    setRecords([]);
+    setIsRetryRun(retryMode);
+    setStage('running');
+  };
+
+  const startTeamExam = (customTasks?: TeamExamTask[], retryMode = false) => {
+    const generated = customTasks ?? generateTeamExam(useLibero, preset);
+    setExamKind('team');
+    setTeamTasks(generated);
+    setIndex(0);
+    setTeamPositions(generated[0] ? { ...generated[0].startPositions } : null);
+    setActiveDragZone(null);
+    setTeamEval(null);
+    setShowIdealSolution(false);
     setRecords([]);
     setIsRetryRun(retryMode);
     setStage('running');
   };
 
   const slots = useMemo(() => {
-    if (!currentTask) return [];
-    return getCourtSlots(currentTask.rotation, useLibero, currentTask.situation);
-  }, [currentTask, useLibero]);
+    if (currentSingle) {
+      return getCourtSlots(currentSingle.rotation, useLibero, currentSingle.situation);
+    }
+    if (currentTeam) {
+      return getCourtSlots(currentTeam.rotation, useLibero, currentTeam.situation);
+    }
+    return [];
+  }, [currentSingle, currentTeam, useLibero]);
 
-  const livePositions = useMemo(() => {
-    if (!currentTask) return null;
-    return {
-      ...currentTask.canonicalPositions,
-      [currentTask.zone]: userPos,
-    };
-  }, [currentTask, userPos]);
+  const displayedPositions = useMemo<Record<Zone, Point> | null>(() => {
+    if (currentSingle) {
+      return {
+        ...currentSingle.canonicalPositions,
+        [currentSingle.zone]: userPos,
+      };
+    }
+    if (currentTeam && teamPositions) {
+      return showIdealSolution ? currentTeam.targetPositions : teamPositions;
+    }
+    return null;
+  }, [currentSingle, userPos, currentTeam, teamPositions, showIdealSolution]);
+
+  const currentSituation = currentSingle?.situation ?? currentTeam?.situation ?? 'receive';
 
   const liveViolations = useMemo(() => {
-    if (!currentTask || !livePositions || !currentTask.checkOverlap) return [];
+    if (!displayedPositions) return [];
     const labels: Partial<Record<Zone, string>> = {};
     for (const s of slots) {
       labels[s.zone] = `${getPlayerNameForRole(s.activeRole)} (${ROLE_META[s.activeRole].shortHu})`;
     }
-    return validateOverlaps(livePositions, currentTask.situation, labels);
-  }, [currentTask, livePositions, slots, getPlayerNameForRole]);
+    return validateOverlaps(displayedPositions, currentSituation, labels);
+  }, [displayedPositions, slots, currentSituation, getPlayerNameForRole]);
 
   const legalBounds = useMemo(() => {
-    if (!currentTask || !livePositions || !withHints || !currentTask.checkOverlap) {
-      return null;
+    if (!displayedPositions || !withHints) return null;
+    if (currentSingle && !singleEval) {
+      return getLegalBoundsForZone(currentSingle.zone, displayedPositions, currentSingle.situation);
     }
-    return getLegalBoundsForZone(
-      currentTask.zone,
-      livePositions,
-      currentTask.situation,
-    );
-  }, [currentTask, livePositions, withHints]);
+    if (currentTeam && !teamEval && activeDragZone) {
+      return getLegalBoundsForZone(activeDragZone, displayedPositions, currentTeam.situation);
+    }
+    return null;
+  }, [
+    displayedPositions,
+    withHints,
+    currentSingle,
+    singleEval,
+    currentTeam,
+    teamEval,
+    activeDragZone,
+  ]);
+
+  const teamTargetGhosts = useMemo(() => {
+    if (!currentTeam || !teamEval || teamEval.passed || showIdealSolution) return [];
+    return teamEval.wrongZones.map((z) => {
+      const slot = slots.find((s) => s.zone === z);
+      const label = slot ? ROLE_META[slot.activeRole].shortHu : `Z${z}`;
+      return {
+        point: currentTeam.targetPositions[z],
+        label: `CÉL ${label}`,
+      };
+    });
+  }, [currentTeam, teamEval, showIdealSolution, slots]);
 
   const handleCheck = () => {
-    if (!currentTask || evaluation) return;
-    const res = evaluateExamTask(
-      currentTask,
-      userPos,
-      useLibero,
-      getPlayerNameForRole,
-    );
-    setEvaluation(res);
-    setRecords((prev) => [...prev, { task: currentTask, passed: res.passed }]);
+    if (currentSingle && !singleEval) {
+      const res = evaluateExamTask(
+        currentSingle,
+        userPos,
+        useLibero,
+        getPlayerNameForRole,
+      );
+      setSingleEval(res);
+      setRecords((prev) => [
+        ...prev,
+        {
+          rotation: currentSingle.rotation,
+          phase: currentSingle.phase,
+          passed: res.passed,
+          singleTask: currentSingle,
+        },
+      ]);
+      return;
+    }
+
+    if (currentTeam && teamPositions && !teamEval) {
+      const res = evaluateTeamExamTask(
+        currentTeam,
+        teamPositions,
+        useLibero,
+        getPlayerNameForRole,
+      );
+      setTeamEval(res);
+      setRecords((prev) => [
+        ...prev,
+        {
+          rotation: currentTeam.rotation,
+          phase: currentTeam.phase,
+          passed: res.passed,
+          teamTask: currentTeam,
+        },
+      ]);
+    }
   };
 
   const handleNext = () => {
-    if (index + 1 >= tasks.length) {
+    if (index + 1 >= totalTasks) {
       const allPassed = records.every((r) => r.passed);
-      if (allPassed && !withHints && !isRetryRun && tasks.length > 0) {
+      if (
+        examKind === 'single' &&
+        preset === 'both' &&
+        allPassed &&
+        !withHints &&
+        !isRetryRun &&
+        totalTasks > 0
+      ) {
         markExamPassed(activeRole);
       }
       setStage('summary');
-    } else {
-      setIndex((i) => i + 1);
+      return;
+    }
+
+    const nextIdx = index + 1;
+    setIndex(nextIdx);
+    if (examKind === 'single') {
       setUserPos({ x: 50, y: 50 });
-      setEvaluation(null);
+      setSingleEval(null);
+    } else {
+      setTeamPositions({ ...teamTasks[nextIdx].startPositions });
+      setActiveDragZone(null);
+      setTeamEval(null);
+      setShowIdealSolution(false);
     }
   };
 
   const displayedRoles = useLibero ? ALL_ROLES : ALL_ROLES.filter((r) => r !== 'L');
   const previewCount = useMemo(
-    () => generateMasteryExam(activeRole, useLibero, 'full', false).length,
-    [activeRole, useLibero],
+    () =>
+      examKind === 'single'
+        ? generateMasteryExam(activeRole, useLibero, preset).length
+        : generateTeamExam(useLibero, preset).length,
+    [examKind, activeRole, useLibero, preset],
   );
 
   // --- STAGE 1: SETUP ---
   if (stage === 'setup') {
     return (
-      <div className="max-w-2xl mx-auto space-y-6">
+      <div className="max-w-2xl mx-auto">
         <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5 shadow-xs">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              100%-os Garancia Vizsga
-            </div>
-            <h2 className="text-xl font-bold text-slate-900">
-              Meccsvizsga – Biztosan tudod, hol állsz?
+          {/* Exam Kind Switcher */}
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100">
+            <button
+              type="button"
+              onClick={() => setExamKind('single')}
+              className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                examKind === 'single'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <ShieldCheck className="w-4 h-4" />
+              Saját poszt (1 játékos)
+            </button>
+            <button
+              type="button"
+              onClick={() => setExamKind('team')}
+              className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                examKind === 'team'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              Teljes csapat (Mind a 6)
+            </button>
+          </div>
+
+          <div className="space-y-1">
+            <h2 className="text-lg font-bold text-slate-900">
+              {examKind === 'single'
+                ? 'Saját poszt vizsga (sorrendben: P1 → P2)'
+                : 'Teljes csapat vizsga – Mind a 6 játékos (sorrendben: P1 → P2)'}
             </h2>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Ez a teszt <strong>összekevert sorrendben, segítség nélkül</strong> végigkérdezi a posztod{' '}
-              <strong>minden egyes forgását és fázisát</strong> (Nyitásfogadás, Támadás, Saját nyitás, Védekezés). Ha ezt <strong>100%-ra</strong> megcsinálod, meccsen sem fogsz eltévedni.
+            <p className="text-sm text-slate-600">
+              {examKind === 'single'
+                ? 'Sorrendben végigmegy a forgásokon Nyitásfogadás és/vagy Nyitás helyzetekben.'
+                : 'Mind a 6 játékos az alapzónájából indul, és sorrendben minden forgásban a jó helyre kell húznod őket.'}
             </p>
           </div>
 
-          {/* Role selection */}
+          {/* Role picker (Single mode only) */}
+          {examKind === 'single' && (
+            <div className="space-y-2">
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                1. Poszt / Név
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {displayedRoles.map((role) => {
+                  const meta = ROLE_META[role];
+                  const active = role === activeRole;
+                  const passed = Boolean(progress.examPassed[role]);
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      onClick={() => setFocusedRole(role)}
+                      className={`flex items-center justify-between gap-2 p-3 rounded-xl border text-left transition cursor-pointer ${
+                        active
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-slate-50 text-slate-800 border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black text-white shrink-0"
+                          style={{ backgroundColor: meta.colorHex }}
+                        >
+                          {meta.shortHu}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold truncate">
+                            {getPlayerNameForRole(role)}
+                          </div>
+                          <div
+                            className={`text-[11px] truncate ${
+                              active ? 'text-slate-300' : 'text-slate-500'
+                            }`}
+                          >
+                            {meta.nameHu}
+                          </div>
+                        </div>
+                      </div>
+                      {passed && (
+                        <CheckCircle2
+                          className={`w-4 h-4 shrink-0 ${
+                            active ? 'text-emerald-400' : 'text-emerald-600'
+                          }`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Phase selector: Nyitásfogadás / Nyitás / Mindkettő */}
           <div className="space-y-2">
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              1. Válaszd ki a neved / posztod
+              {examKind === 'single' ? '2. Helyzet' : '1. Helyzet'}
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {displayedRoles.map((role) => {
-                const meta = ROLE_META[role];
-                const active = role === activeRole;
-                const passed = Boolean(progress.examPassed[role]);
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {EXAM_PRESETS.map((p) => {
+                const active = p.id === preset;
                 return (
                   <button
-                    key={role}
+                    key={p.id}
                     type="button"
-                    onClick={() => setFocusedRole(role)}
-                    className={`flex items-center justify-between gap-2 p-3 rounded-xl border text-left transition cursor-pointer ${
+                    onClick={() => setPreset(p.id)}
+                    className={`py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer ${
                       active
                         ? 'bg-slate-900 text-white border-slate-900'
                         : 'bg-slate-50 text-slate-800 border-slate-200 hover:border-slate-300'
                     }`}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black text-white shrink-0"
-                        style={{ backgroundColor: meta.colorHex }}
-                      >
-                        {meta.shortHu}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold truncate">
-                          {getPlayerNameForRole(role)}
-                        </div>
-                        <div
-                          className={`text-[11px] truncate ${
-                            active ? 'text-slate-300' : 'text-slate-500'
-                          }`}
-                        >
-                          {meta.nameHu}
-                        </div>
-                      </div>
-                    </div>
-                    {passed && (
-                      <CheckCircle2
-                        className={`w-4 h-4 shrink-0 ${
-                          active ? 'text-emerald-400' : 'text-emerald-600'
-                        }`}
-                      />
-                    )}
+                    {p.labelHu}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Mode toggle */}
+          {/* Hint Mode Toggle */}
           <div className="space-y-2">
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              2. Mód
+              {examKind === 'single' ? '3. Mód' : '2. Mód'}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setWithHints(false)}
-                className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
+                className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                   !withHints
                     ? 'bg-slate-900 text-white border-slate-900'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                <div className="text-sm font-bold">Éles 100% Vizsga (vakon)</div>
+                <div className="text-sm font-bold">Éles vizsga (vakon)</div>
                 <div
                   className={`text-xs mt-0.5 ${
                     !withHints ? 'text-slate-300' : 'text-slate-500'
                   }`}
                 >
-                  Nincs segédvonal. 100% esetén megkapod a Meccskész jelvényt.
+                  Nincs segédvonal húzás közben.
                 </div>
               </button>
               <button
                 type="button"
                 onClick={() => setWithHints(true)}
-                className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
+                className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                   withHints
                     ? 'bg-slate-900 text-white border-slate-900'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                <div className="text-sm font-bold">Gyakorló kör (segédvonallal)</div>
+                <div className="text-sm font-bold">Gyakorló (segédvonallal)</div>
                 <div
                   className={`text-xs mt-0.5 ${
                     withHints ? 'text-slate-300' : 'text-slate-500'
@@ -257,29 +437,41 @@ export const ExamView: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => startExam()}
+            onClick={() => (examKind === 'single' ? startSingleExam() : startTeamExam())}
             className="w-full py-3.5 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition cursor-pointer inline-flex items-center justify-center gap-2"
           >
             <Play className="w-4 h-4" />
-            Indítás – {getPlayerNameForRole(activeRole)} ({previewCount} feladat)
+            {examKind === 'single'
+              ? `Indítás – ${getPlayerNameForRole(activeRole)} (${previewCount} feladat)`
+              : `Indítás – Mind a 6 játékos (${previewCount} feladat)`}
           </button>
         </div>
       </div>
     );
   }
 
-  // --- STAGE 3: SUMMARY MATRIX ---
+  // --- STAGE 3: SUMMARY ---
   if (stage === 'summary') {
     const passedCount = records.filter((r) => r.passed).length;
     const totalCount = records.length;
     const percent = totalCount > 0 ? Math.round((passedCount / totalCount) * 100) : 0;
     const isPerfect = passedCount === totalCount && totalCount > 0;
-    const failedTasks = records.filter((r) => !r.passed).map((r) => r.task);
+
+    const failedSingle = records
+      .filter((r) => !r.passed && r.singleTask)
+      .map((r) => r.singleTask!);
+    const failedTeam = records
+      .filter((r) => !r.passed && r.teamTask)
+      .map((r) => r.teamTask!);
 
     const recordMap = new Map<string, boolean>();
     for (const rec of records) {
-      recordMap.set(`${rec.task.rotation}:${rec.task.phase}`, rec.passed);
+      recordMap.set(`${rec.rotation}:${rec.phase}`, rec.passed);
     }
+
+    const activePhases = MATRIX_PHASES.filter((ph) =>
+      records.some((r) => r.phase === ph),
+    );
 
     return (
       <div className="max-w-2xl mx-auto space-y-5">
@@ -297,52 +489,64 @@ export const ExamView: React.FC = () => {
             {passedCount} / {totalCount} ({percent}%)
           </h2>
           <p className="text-sm text-slate-600 max-w-md mx-auto">
-            {isPerfect && !withHints && !isRetryRun
-              ? `Gratulálok! ${getPlayerNameForRole(activeRole)} (${ROLE_META[activeRole].nameHu}) poszton 100%-osan MECCSKÉSZ vagy!`
-              : isPerfect
-              ? 'Hibátlan kör! Ha még nem csináltad, próbáld ki élesben (vakon, teljes körben) a 100%-os jelvényért!'
+            {isPerfect
+              ? examKind === 'team'
+                ? 'Tökéletes! Mind a 6 játékos helyét 100%-osan tudod!'
+                : `Gratulálok! ${getPlayerNameForRole(activeRole)} (${ROLE_META[activeRole].nameHu}) poszton 100%-os!`
               : 'Nézd meg lent a táblázatban, melyik forgásban volt hiba, és gyakorold újra csak azokat!'}
           </p>
 
           <div className="flex flex-wrap justify-center gap-2 pt-2">
-            {failedTasks.length > 0 && (
+            {examKind === 'single' && failedSingle.length > 0 && (
               <button
                 type="button"
-                onClick={() => startExam(failedTasks, true)}
+                onClick={() => startSingleExam(failedSingle, true)}
                 className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition cursor-pointer"
               >
-                Csak a hibásak újra ({failedTasks.length} db)
+                Csak a hibásak újra ({failedSingle.length} db)
+              </button>
+            )}
+            {examKind === 'team' && failedTeam.length > 0 && (
+              <button
+                type="button"
+                onClick={() => startTeamExam(failedTeam, true)}
+                className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition cursor-pointer"
+              >
+                Csak a hibásak újra ({failedTeam.length} db)
               </button>
             )}
             <button
               type="button"
-              onClick={() => startExam(undefined, false)}
+              onClick={() =>
+                examKind === 'single'
+                  ? startSingleExam(undefined, false)
+                  : startTeamExam(undefined, false)
+              }
               className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold text-sm transition cursor-pointer inline-flex items-center gap-1.5"
             >
               <RefreshCw className="w-4 h-4" />
-              Teljes vizsga újra
+              Újrakezdés
             </button>
             <button
               type="button"
               onClick={() => setStage('setup')}
               className="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm transition cursor-pointer"
             >
-              Másik poszt
+              Vissza
             </button>
           </div>
         </div>
 
-        {/* Complete Rotation x Phase Matrix */}
         <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
           <h3 className="text-sm font-bold text-slate-900">
-            Részletes térkép (Forgás × Fázis)
+            Eredménytábla (P1 → P2)
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
                   <th className="py-2 pr-3 font-semibold">Állás</th>
-                  {MATRIX_PHASES.map((ph) => (
+                  {activePhases.map((ph) => (
                     <th key={ph} className="py-2 px-2 font-semibold text-center">
                       {EXAM_PHASE_META[ph].shortHu}
                     </th>
@@ -353,7 +557,7 @@ export const ExamView: React.FC = () => {
                 {ROTATION_ORDER.map((rot) => (
                   <tr key={rot}>
                     <td className="py-2.5 pr-3 font-bold text-slate-800">{rot}</td>
-                    {MATRIX_PHASES.map((ph) => {
+                    {activePhases.map((ph) => {
                       const key = `${rot}:${ph}`;
                       if (!recordMap.has(key)) {
                         return (
@@ -387,20 +591,28 @@ export const ExamView: React.FC = () => {
     );
   }
 
-  // --- STAGE 2: RUNNING EXAM ---
-  if (!currentTask || !livePositions) return null;
+  // --- STAGE 2: RUNNING ---
+  if (!displayedPositions) return null;
 
+  const isEvaluated = examKind === 'single' ? singleEval !== null : teamEval !== null;
+  const isPassed = examKind === 'single' ? Boolean(singleEval?.passed) : Boolean(teamEval?.passed);
+  const feedbackHu = examKind === 'single' ? singleEval?.feedbackHu : teamEval?.feedbackHu;
   const correctSoFar = records.filter((r) => r.passed).length;
+
+  const currentRot = currentSingle?.rotation ?? currentTeam!.rotation;
+  const currentPhaseLabel = currentSingle?.phaseLabelHu ?? currentTeam!.phaseLabelHu;
+  const currentInstruction = currentSingle?.instructionHu ?? currentTeam!.instructionHu;
 
   return (
     <div className="max-w-xl mx-auto space-y-4">
-      {/* Compact Header & Progress Bar */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-xs">
         <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
           <span>
-            {index + 1} / {tasks.length} feladat •{' '}
+            {index + 1} / {totalTasks} feladat •{' '}
             <strong className="text-slate-900">
-              {getPlayerNameForRole(activeRole)} ({ROLE_META[activeRole].shortHu})
+              {examKind === 'single'
+                ? `${getPlayerNameForRole(activeRole)} (${ROLE_META[activeRole].shortHu})`
+                : 'Mind a 6 játékos'}
             </strong>
           </span>
           <div className="flex items-center gap-3">
@@ -420,76 +632,110 @@ export const ExamView: React.FC = () => {
         <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
           <div
             className="h-full bg-slate-900 transition-all duration-300"
-            style={{ width: `${Math.round(((index + (evaluation ? 1 : 0)) / tasks.length) * 100)}%` }}
+            style={{
+              width: `${Math.round(((index + (isEvaluated ? 1 : 0)) / totalTasks) * 100)}%`,
+            }}
           />
         </div>
 
         <div className="pt-1">
           <div className="text-base font-bold text-slate-900">
-            {currentTask.rotation} – {currentTask.phaseLabelHu}
+            {currentRot} – {currentPhaseLabel}
           </div>
-          <p className="text-sm text-slate-600">{currentTask.instructionHu}</p>
+          <p className="text-sm text-slate-600">{currentInstruction}</p>
         </div>
       </div>
 
-      {/* Court */}
       <CourtSVG
         slots={slots}
-        positions={livePositions}
+        positions={displayedPositions}
         getPlayerName={getPlayerNameForRole}
-        focusedZone={currentTask.zone}
-        draggableZone={evaluation ? null : currentTask.zone}
-        onDragPosition={(_z, pt) => {
-          if (!evaluation) setUserPos(pt);
+        focusedZone={currentSingle ? currentSingle.zone : null}
+        draggableZone={currentSingle && !singleEval ? currentSingle.zone : null}
+        draggableAll={Boolean(currentTeam && !teamEval)}
+        onDragPosition={(zone, pt) => {
+          if (currentSingle && !singleEval) {
+            setUserPos(pt);
+          } else if (currentTeam && !teamEval) {
+            setTeamPositions((prev) => (prev ? { ...prev, [zone]: pt } : prev));
+          }
         }}
-        showNeighbors={(withHints || evaluation !== null) && currentTask.checkOverlap}
-        situation={currentTask.situation}
-        violations={
-          (withHints || evaluation !== null) && currentTask.checkOverlap
-            ? liveViolations
-            : []
-        }
-        legalBounds={evaluation ? null : legalBounds}
+        onActiveDragZoneChange={setActiveDragZone}
+        showNeighbors={withHints || isEvaluated}
+        situation={currentSituation}
+        violations={(withHints || isEvaluated) && !showIdealSolution ? liveViolations : []}
+        legalBounds={isEvaluated ? null : legalBounds}
         targetGhost={
-          evaluation && !evaluation.passed
-            ? { point: currentTask.targetPoint, label: 'CÉL' }
+          currentSingle && singleEval && !singleEval.passed
+            ? { point: currentSingle.targetPoint, label: 'CÉL' }
             : null
+        }
+        targetGhosts={teamTargetGhosts}
+        wrongZones={
+          currentTeam && teamEval && !showIdealSolution ? teamEval.wrongZones : []
         }
       />
 
-      {/* Action / Feedback Bar */}
-      {!evaluation ? (
-        <button
-          type="button"
-          onClick={handleCheck}
-          className="w-full py-3.5 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition cursor-pointer"
-        >
-          Ellenőrzés
-        </button>
+      {!isEvaluated ? (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={handleCheck}
+            className="flex-1 py-3.5 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition cursor-pointer"
+          >
+            Ellenőrzés
+          </button>
+          {currentTeam && (
+            <button
+              type="button"
+              onClick={() => setTeamPositions({ ...currentTeam.startPositions })}
+              className="py-3.5 px-4 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm transition cursor-pointer inline-flex items-center gap-1.5"
+              title="Játékosok visszaállítása alapállásba"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Alap
+            </button>
+          )}
+        </div>
       ) : (
         <div
           className={`p-4 rounded-2xl border space-y-3 ${
-            evaluation.passed
+            isPassed
               ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
               : 'bg-rose-50 border-rose-200 text-rose-950'
           }`}
         >
           <div className="flex items-center gap-2 font-bold text-sm">
-            {evaluation.passed ? (
+            {isPassed ? (
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
             ) : (
               <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
             )}
-            {evaluation.feedbackHu}
+            {feedbackHu}
           </div>
-          <p className="text-xs text-slate-700 leading-relaxed">{evaluation.tipHu}</p>
-          <button
-            type="button"
-            onClick={handleNext}
-            className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition cursor-pointer"
-          >
-            {index + 1 >= tasks.length ? 'Eredmény megtekintése' : 'Következő feladat →'}
-          </button>
+
+          {singleEval && (
+            <p className="text-xs text-slate-700 leading-relaxed">{singleEval.tipHu}</p>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            {currentTeam && !isPassed && (
+              <button
+                type="button"
+                onClick={() => setShowIdealSolution((s) => !s)}
+                className="py-2.5 px-4 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold text-xs sm:text-sm transition cursor-pointer"
+              >
+                {showIdealSolution ? 'Saját felállásom' : 'Ideális megoldás mutatása'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleNext}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition cursor-pointer"
+            >
+              {index + 1 >= totalTasks ? 'Eredmény megtekintése' : 'Következő feladat →'}
+            </button>
+          </div>
         </div>
       )}
     </div>
