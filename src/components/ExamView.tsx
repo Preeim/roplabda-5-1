@@ -266,7 +266,7 @@ export const ExamView: React.FC = () => {
   if (stage === 'setup') {
     return (
       <div className="max-w-2xl mx-auto">
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5 shadow-xs">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-4 sm:space-y-5 shadow-xs">
           {/* Exam Kind Switcher */}
           <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100">
             <button
@@ -303,8 +303,8 @@ export const ExamView: React.FC = () => {
             </h2>
             <p className="text-sm text-slate-600">
               {examKind === 'single'
-                ? 'Sorrendben végigmegy a forgásokon Nyitásfogadás és/vagy Nyitás helyzetekben.'
-                : 'Mind a 6 játékos az alapzónájából indul, és sorrendben minden forgásban a jó helyre kell húznod őket.'}
+                ? 'Sorrendben végigmegy a forgásokon nyitásfogadás és/vagy nyitás helyzetben.'
+                : 'Mind a 6 játékos az alapzónájából indul; húzd mindannyiukat a jó helyre sorrendben (P1 → P2)!'}
             </p>
           </div>
 
@@ -492,7 +492,7 @@ export const ExamView: React.FC = () => {
             {isPerfect
               ? examKind === 'team'
                 ? 'Tökéletes! Mind a 6 játékos helyét 100%-osan tudod!'
-                : `Gratulálok! ${getPlayerNameForRole(activeRole)} (${ROLE_META[activeRole].nameHu}) poszton 100%-os!`
+                : `Gratulálok! ${getPlayerNameForRole(activeRole)} (${ROLE_META[activeRole].nameHu}) poszton 100%-os eredmény!`
               : 'Nézd meg lent a táblázatban, melyik forgásban volt hiba, és gyakorold újra csak azokat!'}
           </p>
 
@@ -604,8 +604,8 @@ export const ExamView: React.FC = () => {
   const currentInstruction = currentSingle?.instructionHu ?? currentTeam!.instructionHu;
 
   return (
-    <div className="max-w-xl mx-auto space-y-4">
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-xs">
+    <div className="max-w-xl mx-auto space-y-3 sm:space-y-4">
+      <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 space-y-2 shadow-xs">
         <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
           <span>
             {index + 1} / {totalTasks} feladat •{' '}
@@ -681,7 +681,7 @@ export const ExamView: React.FC = () => {
           <button
             type="button"
             onClick={handleCheck}
-            className="flex-1 py-3.5 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition cursor-pointer"
+            className="flex-1 min-h-[48px] py-3 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition cursor-pointer"
           >
             Ellenőrzés
           </button>
@@ -693,7 +693,7 @@ export const ExamView: React.FC = () => {
               title="Játékosok visszaállítása alapállásba"
             >
               <RotateCcw className="w-4 h-4" />
-              Alap
+              Alapállás
             </button>
           )}
         </div>

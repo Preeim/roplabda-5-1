@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatZoneHu,
+  formatZoneWithArticleHu,
   getCourtSlots,
   getHomeDefenseZone,
   getNextRotation,
@@ -50,6 +52,19 @@ describe('5-1 Rotation Engine', () => {
       const homeZones = slots.map((s) => getHomeDefenseZone(s.activeRole, s.zone));
       expect(new Set(homeZones).size).toBe(6);
     }
+  });
+
+  it('formats all 6 Hungarian zone numbers with accurate suffixes and articles', () => {
+    expect(formatZoneHu(1)).toBe('1-es');
+    expect(formatZoneHu(2)).toBe('2-es');
+    expect(formatZoneHu(3)).toBe('3-as');
+    expect(formatZoneHu(4)).toBe('4-es');
+    expect(formatZoneHu(5)).toBe('5-ös');
+    expect(formatZoneHu(6)).toBe('6-os');
+    expect(formatZoneWithArticleHu(1)).toBe('az 1-es');
+    expect(formatZoneWithArticleHu(3)).toBe('a 3-as');
+    expect(formatZoneWithArticleHu(5)).toBe('az 5-ös');
+    expect(formatZoneWithArticleHu(6)).toBe('a 6-os');
   });
 });
 

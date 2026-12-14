@@ -1,5 +1,5 @@
 import { LegalBounds, OverlapViolation, Point, Situation, Zone } from './types';
-import { getZoneNeighbors } from './rotationEngine';
+import { formatZoneHu, getZoneNeighbors } from './rotationEngine';
 
 interface OverlapRule {
   fromZone: Zone;
@@ -15,44 +15,44 @@ const OVERLAP_RULES: OverlapRule[] = [
     fromZone: 4,
     toZone: 5,
     axis: 'y',
-    descriptionHu: (a, b) => `${a} (4-es) közelebb kell legyen a hálóhoz, mint ${b} (5-ös)!`,
+    descriptionHu: (a, b) => `${a} (4-es) közelebb kell állnia a hálóhoz, mint ${b} (5-ös)!`,
   },
   {
     fromZone: 3,
     toZone: 6,
     axis: 'y',
-    descriptionHu: (a, b) => `${a} (3-as) közelebb kell legyen a hálóhoz, mint ${b} (6-os)!`,
+    descriptionHu: (a, b) => `${a} (3-as) közelebb kell állnia a hálóhoz, mint ${b} (6-os)!`,
   },
   {
     fromZone: 2,
     toZone: 1,
     axis: 'y',
-    descriptionHu: (a, b) => `${a} (2-es) közelebb kell legyen a hálóhoz, mint ${b} (1-es)!`,
+    descriptionHu: (a, b) => `${a} (2-es) közelebb kell állnia a hálóhoz, mint ${b} (1-es)!`,
   },
   // Left vs Right (x increases from left=0 to right=100)
   {
     fromZone: 4,
     toZone: 3,
     axis: 'x',
-    descriptionHu: (a, b) => `${a} (4-es) balrább kell legyen, mint ${b} (3-as)!`,
+    descriptionHu: (a, b) => `${a} (4-es) balrább kell állnia, mint ${b} (3-as)!`,
   },
   {
     fromZone: 3,
     toZone: 2,
     axis: 'x',
-    descriptionHu: (a, b) => `${a} (3-as) balrább kell legyen, mint ${b} (2-es)!`,
+    descriptionHu: (a, b) => `${a} (3-as) balrább kell állnia, mint ${b} (2-es)!`,
   },
   {
     fromZone: 5,
     toZone: 6,
     axis: 'x',
-    descriptionHu: (a, b) => `${a} (5-ös) balrább kell legyen, mint ${b} (6-os)!`,
+    descriptionHu: (a, b) => `${a} (5-ös) balrább kell állnia, mint ${b} (6-os)!`,
   },
   {
     fromZone: 6,
     toZone: 1,
     axis: 'x',
-    descriptionHu: (a, b) => `${a} (6-os) balrább kell legyen, mint ${b} (1-es)!`,
+    descriptionHu: (a, b) => `${a} (6-os) balrább kell állnia, mint ${b} (1-es)!`,
   },
 ];
 
@@ -66,7 +66,7 @@ export function validateOverlaps(
   zoneLabels?: Partial<Record<Zone, string>>,
 ): OverlapViolation[] {
   const violations: OverlapViolation[] = [];
-  const label = (z: Zone) => zoneLabels?.[z] ?? `${z}-es játékos`;
+  const label = (z: Zone) => zoneLabels?.[z] ?? `${formatZoneHu(z)} játékos`;
 
   for (const rule of OVERLAP_RULES) {
     if (situation === 'serve' && (rule.fromZone === 1 || rule.toZone === 1)) {

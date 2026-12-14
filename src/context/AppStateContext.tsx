@@ -43,7 +43,7 @@ function loadInitialState(): PersistedState {
         return {
           players: parsed.players,
           lineup: { ...DEFAULT_LINEUP, ...parsed.lineup },
-          useLibero: parsed.useLibero ?? true,
+          useLibero: true,
           focusedRole: parsed.focusedRole ?? 'S',
           progress: { ...DEFAULT_PROGRESS, ...parsed.progress },
         };
@@ -124,7 +124,7 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (!preset) return;
         setState((s) => ({
           ...s,
-          useLibero: preset.useLibero,
+          useLibero: true,
           lineup: { ...preset.lineup },
         }));
       },

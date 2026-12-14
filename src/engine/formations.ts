@@ -1,5 +1,11 @@
 import { PhaseId, Point, RoleId, RotationId, Zone } from './types';
-import { getCourtSlots, getHomeDefenseZone, isFrontRowZone } from './rotationEngine';
+import {
+  formatZoneHu,
+  formatZoneWithArticleHu,
+  getCourtSlots,
+  getHomeDefenseZone,
+  isFrontRowZone,
+} from './rotationEngine';
 
 /** Standard zone centers for "Alapállás" */
 export const BASE_ZONE_POSITIONS: Record<Zone, Point> = {
@@ -133,7 +139,7 @@ export const SERVE_FORMATIONS: Record<RotationId, Record<Zone, Point>> = {
   },
 };
 
-/** Home defense positions ("Otthoni helyek / Hazatalálás") */
+/** Target defense positions after transition */
 const HOME_DEFENSE_COORDS: Record<Zone, Point> = {
   4: { x: 20, y: 14 }, // Front-left blocker (OH)
   3: { x: 50, y: 14 }, // Middle blocker (MB)
@@ -238,72 +244,73 @@ export function getRolePhaseTip(
   playerName: string,
 ): string {
   const homeZone = getHomeDefenseZone(role, zone);
+  const homeZoneLabel = formatZoneHu(homeZone);
 
   if (phase === 'base') {
-    return `${playerName} a ${zone}-es zónából indul (${isFrontRowZone(zone) ? 'első sor' : 'hátsó sor'}). Nyitás pillanatáig tartsd a szomszéd-szabályt!`;
+    return `${playerName}: ${formatZoneWithArticleHu(zone)} zónából indulsz (${isFrontRowZone(zone) ? 'első sor' : 'hátsó sor'}). Nyitás pillanatáig tartsd be a szomszéd-szabályt!`;
   }
 
   if (phase === 'receive') {
     if (role === 'S') {
       if (zone === 2) {
-        return `${playerName} már a 2-es helyén van! Nyitás után csak 1 lépés a 2–3 közé feladni.`;
+        return `${playerName}: már a 2-es helyen állsz! Nyitás után csak 1 lépés a 2–3 közé feladni.`;
       }
       if (zone === 3) {
-        return `${playerName} elöl középen van – szinte már a feladóhelyen! Csak figyeld a bal és jobb szomszédodat.`;
+        return `${playerName}: elöl középen vagy – szinte már a feladóhelyen! Csak figyeld a bal és jobb szomszédodat.`;
       }
       if (zone === 4) {
-        return `${playerName} a hálónál vár bal oldalon, és amint elütik a nyitást, sprintel a 2–3 közé feladni.`;
+        return `${playerName}: a hálónál vársz bal oldalon, és amint elütik a nyitást, sprintelj át a 2–3 közé feladni!`;
       }
-      return `${playerName} hátulról indul: bújj meg az előtted lévő játékos mögött, és a nyitás elütésekor fuss be a 2–3 közé feladni!`;
+      return `${playerName}: hátulról indulsz – bújj meg az előtted lévő játékos mögött, és a nyitás elütésekor fuss be a 2–3 közé feladni!`;
     }
     if (role === 'OPP') {
       if (isFrontRowZone(zone)) {
-        return `${playerName} nem fogad nyitást – húzódj ki a hálóhoz, hogy ne zavard a fogadókat, és készülj a támadásra!`;
+        return `${playerName}: nem fogadsz nyitást – húzódj ki a hálóhoz, hogy ne zavard a fogadókat, és készülj a támadásra!`;
       }
-      return `${playerName} nem fogad nyitást – húzódj hátra a fogadók mögé, majd készülj hátsó soros támadásra vagy fedezésre.`;
+      return `${playerName}: nem fogadsz nyitást – húzódj hátra a fogadók mögé, majd készülj hátsó soros támadásra vagy fedezésre.`;
     }
     if (role === 'L') {
-      return `${playerName} a 3 fős nyitásfogadás egyik oszlopa! Fogadás után védekezésben az 5-ös a helyed.`;
+      return `${playerName}: a 3 fős nyitásfogadás egyik oszlopa vagy! Fogadás után az 5-ös a védekező helyed.`;
     }
     if (role === 'OH1' || role === 'OH2') {
-      return `${playerName} nyitásfogadó! Vállald a saját sávodat, majd ${isFrontRowZone(zone) ? 'készülj szélső támadásra!' : 'lépj be fedezni / pipe-ra!'}`;
+      return `${playerName}: nyitásfogadó vagy! Vállald a saját sávodat, majd ${isFrontRowZone(zone) ? 'készülj szélső támadásra!' : 'lépj be fedezni vagy hátsó soros támadásra (pipe)!'}`;
     }
     // MB
     if (isFrontRowZone(zone)) {
-      return `${playerName} nem fogad (kivéve rövid pöttyentés) – maradj a hálónál készen a gyors 3-as támadásra!`;
+      return `${playerName}: nem fogadsz (kivéve a rövid nyitást) – maradj a hálónál készen a gyors 3-as támadásra!`;
     }
-    return `${playerName} hátul van (Liberó nélkül) – segítsd a 3 fős fogadást, majd védekezz az 5-ösön.`;
+    return `${playerName}: hátul vagy (liberó nélkül) – segítsd a 3 fős fogadást, majd védekezz az 5-ösön.`;
   }
 
   if (phase === 'attack') {
     if (role === 'S') {
-      return `${playerName} a 2–3-as zóna között ad fel. Innen minden támadót (4-es, 3-as, 2-es / hátsó sor) elérsz!`;
+      return `${playerName}: a 2–3-as zóna között adsz fel. Innen minden támadót (4-es, 3-as, 2-es és hátsó sor) elérsz!`;
     }
     if (isFrontRowZone(zone)) {
       if (role === 'MB1' || role === 'MB2') {
-        return `${playerName} középen (3-as) fut be gyors támadásra, ezzel leköti az ellenfél centerét.`;
+        return `${playerName}: középen (3-as) fuss be gyors támadásra, ezzel lekötöd az ellenfél centerét.`;
       }
       if (rotation === 'P1' && (role === 'OH1' || role === 'OH2')) {
-        return `P1-ben ${playerName} először a jobb szélről (2-es) támad, és csak a labda átjutása után vált át a 4-esre!`;
+        return `${playerName}: P1-ben először a jobb szélről (2-es) támadsz, és csak a labda átjutása után váltasz át a 4-esre!`;
       }
       if (rotation === 'P1' && role === 'OPP') {
-        return `P1-ben ${playerName} először a bal szélről (4-es) támad, majd a labda átjutása után vált át a 2-esre!`;
+        return `${playerName}: P1-ben először a bal szélről (4-es) támadsz, majd a labda átjutása után váltasz át a 2-esre!`;
       }
-      return `${playerName} támadásra indul a ${role === 'OPP' ? 'jobb szélről (2-es)' : 'bal szélről (4-es)'}!`;
+      return `${playerName}: támadásra indulsz a ${role === 'OPP' ? 'jobb szélről (2-es)' : 'bal szélről (4-es)'}!`;
     }
-    return `${playerName} biztosít / fedez a támadás mögött, és készen áll hátsó soros támadásra.`;
+    return `${playerName}: biztosíts / fedezz a támadás mögött, és állj készen hátsó soros támadásra.`;
   }
 
   if (phase === 'serve') {
     if (zone === 1) {
-      return `${playerName} nyit az 1-esből! Amint elütötted a labdát, fuss be az otthoni védekező helyedre (${homeZone}-es).`;
+      return `${playerName}: te nyitsz az 1-esből! Amint elütötted a labdát, fuss be a védekező helyedre (${homeZoneLabel}).`;
     }
     if (zone === homeZone) {
-      return `${playerName} már az otthoni (${homeZone}-es) helyén áll – nem is kell váltanod nyitás után!`;
+      return `${playerName}: már a védekező helyeden (${homeZoneLabel}) állsz – nem is kell váltanod nyitás után!`;
     }
-    return `${playerName} készül a cserére: amint a nyitó elüti a labdát, válts át az otthoni ${homeZone}-es helyedre!`;
+    return `${playerName}: készülj a cserére – amint a nyitó elüti a labdát, válts át a védekező helyedre (${homeZoneLabel})!`;
   }
 
   // defense / serve_defense
-  return `Hazatalálás! ${playerName} az otthoni ${homeZone}-es védekező helyén áll (${isFrontRowZone(zone) ? 'blokk / első sor' : 'mezőnyvédekezés'}).`;
+  return `${playerName}: a védekező helyeden (${homeZoneLabel}) állsz (${isFrontRowZone(zone) ? 'blokk / első sor' : 'mezőnyvédekezés'}).`;
 }

@@ -131,7 +131,7 @@ export function getZoneNeighbors(zone: Zone): ZoneNeighbors {
 }
 
 /**
- * Returns the target "home" defense zone for a role after transition ("Hazatalálás").
+ * Returns the target defense zone for a role after transition.
  * Front row: OH -> 4, MB -> 3, S/OPP -> 2
  * Back row: L/MB -> 5, OH -> 6, S/OPP -> 1
  */
@@ -144,4 +144,28 @@ export function getHomeDefenseZone(role: RoleId, zone: Zone): Zone {
   if (role === 'L' || role === 'MB1' || role === 'MB2') return 5;
   if (role === 'OH1' || role === 'OH2') return 6;
   return 1; // S or OPP
+}
+
+/** Correct Hungarian numeral suffix for court zones (1-es, 2-es, 3-as, 4-es, 5-ös, 6-os) */
+export function formatZoneHu(zone: Zone): string {
+  switch (zone) {
+    case 1:
+      return '1-es';
+    case 2:
+      return '2-es';
+    case 3:
+      return '3-as';
+    case 4:
+      return '4-es';
+    case 5:
+      return '5-ös';
+    case 6:
+      return '6-os';
+  }
+}
+
+/** Correct Hungarian definite article + zone suffix (az 1-es, a 2-es, a 3-as, a 4-es, az 5-ös, a 6-os) */
+export function formatZoneWithArticleHu(zone: Zone): string {
+  const article = zone === 1 || zone === 5 ? 'az' : 'a';
+  return `${article} ${formatZoneHu(zone)}`;
 }

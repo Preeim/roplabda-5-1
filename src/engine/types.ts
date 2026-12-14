@@ -196,7 +196,7 @@ export const ROTATION_META: Record<
     shortHu: 'P2',
     setterZone: 2,
     frontAttackersCount: 2,
-    summaryHu: 'Feladó jobb elöl (2-es), 2 támadó elöl. A legkényelmesebb állás a Feladónak – már otthon van!',
+    summaryHu: 'Feladó jobb elöl (2-es), 2 támadó elöl. A legkényelmesebb állás a Feladónak – már a helyén van!',
   },
 };
 
@@ -204,7 +204,7 @@ export const RECEIVE_PHASES: { id: PhaseId; labelHu: string; shortHu: string }[]
   { id: 'base', labelHu: '1. Alapállás (Zónák)', shortHu: 'Alap' },
   { id: 'receive', labelHu: '2. Nyitásfogadás', shortHu: 'Fogadás' },
   { id: 'attack', labelHu: '3. Feladás és Támadás', shortHu: 'Támadás' },
-  { id: 'defense', labelHu: '4. Védekezés (Otthon)', shortHu: 'Védekezés' },
+  { id: 'defense', labelHu: '4. Védekezés', shortHu: 'Védekezés' },
 ];
 
 export const SERVE_PHASES: { id: PhaseId; labelHu: string; shortHu: string }[] = [

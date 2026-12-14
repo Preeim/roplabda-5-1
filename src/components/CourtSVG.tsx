@@ -142,7 +142,7 @@ export const CourtSVG: React.FC<CourtSVGProps> = ({
     );
 
   return (
-    <div className="relative w-full max-w-[500px] mx-auto select-none">
+    <div className="relative w-full max-w-[440px] sm:max-w-[500px] mx-auto select-none">
       <svg
         ref={svgRef}
         viewBox="0 0 1020 1100"
@@ -435,6 +435,11 @@ export const CourtSVG: React.FC<CourtSVGProps> = ({
               onPointerUp={(e) => handlePointerUp(slot.zone, e)}
               onPointerCancel={(e) => handlePointerUp(slot.zone, e)}
             >
+              {/* Invisible enlarged touch hit target for mobile thumbs */}
+              {(isDraggable || onSelectZone) && (
+                <circle r="58" fill="transparent" />
+              )}
+
               {(isFocused || (!draggableAll && isDraggable) || isDragging || isFault) && (
                 <circle
                   r={isDraggable ? 55 : 50}

@@ -14,16 +14,14 @@ export interface LineupPreset {
   id: string;
   nameHu: string;
   descriptionHu: string;
-  useLibero: boolean;
   lineup: Lineup;
 }
 
 export const LINEUP_PRESETS: LineupPreset[] = [
   {
     id: 'csenge-7',
-    nameHu: 'Csenge felad (7 fős + Demi Liberó)',
-    descriptionHu: 'Klasszikus 5-1 Liberóval: Csenge felad, Máté átló, Bánk & Jezsó szélső, Marci & 7. játékos center, Demi liberó.',
-    useLibero: true,
+    nameHu: 'Csenge felad (Demi Liberó)',
+    descriptionHu: 'Klasszikus 5-1 liberóval: Csenge felad, Máté átló, Bánk és Jezsó szélső, Marci és 7. játékos center, Demi liberó.',
     lineup: {
       S: 'csenge',
       OPP: 'mate',
@@ -36,9 +34,8 @@ export const LINEUP_PRESETS: LineupPreset[] = [
   },
   {
     id: 'marci-7',
-    nameHu: 'Marci felad (7 fős + Demi Liberó)',
-    descriptionHu: 'Alternatív 5-1: Marci felad, Máté átló, Csenge & Bánk szélső, Jezsó & 7. játékos center, Demi liberó.',
-    useLibero: true,
+    nameHu: 'Marci felad (Demi Liberó)',
+    descriptionHu: 'Alternatív 5-1: Marci felad, Máté átló, Csenge és Bánk szélső, Jezsó és 7. játékos center, Demi liberó.',
     lineup: {
       S: 'marci',
       OPP: 'mate',
@@ -46,21 +43,6 @@ export const LINEUP_PRESETS: LineupPreset[] = [
       OH2: 'bank',
       MB1: 'jezso',
       MB2: 'vendeg',
-      L: 'demi',
-    },
-  },
-  {
-    id: 'six-player',
-    nameHu: '6 fős edzés (Liberó nélkül)',
-    descriptionHu: 'Pontosan a 6 nevesített játékos a pályán Liberó csere nélkül (hátsó Center is benn marad).',
-    useLibero: false,
-    lineup: {
-      S: 'csenge',
-      OPP: 'mate',
-      OH1: 'bank',
-      OH2: 'jezso',
-      MB1: 'marci',
-      MB2: 'demi',
       L: 'demi',
     },
   },

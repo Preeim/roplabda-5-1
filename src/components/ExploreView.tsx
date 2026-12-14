@@ -11,6 +11,7 @@ import {
   Situation,
 } from '../engine/types';
 import {
+  formatZoneHu,
   getCourtSlots,
   getHomeDefenseZone,
   getNextRotation,
@@ -79,7 +80,7 @@ export const ExploreView: React.FC = () => {
   const displayedRoles = useLibero ? ALL_ROLES : ALL_ROLES.filter((r) => r !== 'L');
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
       {/* Main Court Column */}
       <div className="lg:col-span-7 space-y-3">
         {/* Rotation Bar */}
@@ -92,7 +93,7 @@ export const ExploreView: React.FC = () => {
                   key={rot}
                   type="button"
                   onClick={() => setRotation(rot)}
-                  className={`py-2 rounded-xl text-sm font-bold transition cursor-pointer border ${
+                  className={`min-h-[42px] py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer border ${
                     active
                       ? 'bg-slate-900 text-white border-slate-900'
                       : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -106,7 +107,7 @@ export const ExploreView: React.FC = () => {
           <button
             type="button"
             onClick={() => setRotation((r) => getNextRotation(r))}
-            className="p-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+            className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition cursor-pointer"
             title="Következő forgás"
             aria-label="Következő forgás"
           >
@@ -132,7 +133,7 @@ export const ExploreView: React.FC = () => {
 
         {/* Phase Bar */}
         <div className="bg-white border border-slate-200 rounded-2xl p-3 space-y-2.5 shadow-xs">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs">
               <button
                 type="button"
@@ -202,7 +203,7 @@ export const ExploreView: React.FC = () => {
                     setPhaseIndex(idx);
                     setIsPlaying(false);
                   }}
-                  className={`py-2 px-2 rounded-xl text-xs font-semibold transition cursor-pointer border ${
+                  className={`min-h-[40px] py-2 px-2 rounded-xl text-xs font-semibold transition cursor-pointer border ${
                     active
                       ? 'bg-slate-900 text-white border-slate-900'
                       : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -265,9 +266,9 @@ export const ExploreView: React.FC = () => {
               {focusedSlot ? (
                 <>
                   <div className="text-xs font-semibold text-slate-500">
-                    Zóna: <strong className="text-slate-900">{focusedSlot.zone}-es</strong> • Otthoni hely:{' '}
+                    Zóna: <strong className="text-slate-900">{formatZoneHu(focusedSlot.zone)}</strong> • Védekező hely:{' '}
                     <strong className="text-slate-900">
-                      {getHomeDefenseZone(focusedSlot.activeRole, focusedSlot.zone)}-es
+                      {formatZoneHu(getHomeDefenseZone(focusedSlot.activeRole, focusedSlot.zone))}
                     </strong>
                   </div>
                   <p className="text-sm text-slate-700 leading-relaxed">
@@ -282,7 +283,7 @@ export const ExploreView: React.FC = () => {
                 </>
               ) : (
                 <p className="text-sm text-slate-600">
-                  Ebben az állásban a padon pihen (Liberó csere).
+                  Ebben az állásban a cserepadon van (liberócsere).
                 </p>
               )}
             </div>
@@ -292,7 +293,7 @@ export const ExploreView: React.FC = () => {
         {/* Minimal 3 Golden Rules Cheat Sheet */}
         <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-xs">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            A 3 Arany Szabály
+            A 3 aranyszabály
           </div>
           <ul className="text-xs text-slate-600 space-y-2 leading-relaxed">
             <li>
@@ -302,7 +303,7 @@ export const ExploreView: React.FC = () => {
               <strong className="text-slate-900">2. Szomszéd-szabály:</strong> Nyitáskor csak az előtted/mögötted és melletted lévő ember számít, az átlós sosem!
             </li>
             <li>
-              <strong className="text-slate-900">3. Hazatalálás:</strong> Elöl Szélső→4, Center→3, F/Á→2. Hátul Liberó→5, Szélső→6, F/Á→1.
+              <strong className="text-slate-900">3. Bemozgás (védekező helyek):</strong> Elöl Szélső→4, Center→3, F/Á→2. Hátul Liberó→5, Szélső→6, F/Á→1.
             </li>
           </ul>
         </div>

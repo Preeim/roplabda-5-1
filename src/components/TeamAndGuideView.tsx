@@ -55,10 +55,10 @@ export const TeamAndGuideView: React.FC = () => {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
       {/* Left: Presets & Active Lineup */}
       <div className="lg:col-span-6 space-y-4">
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-xs">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
           <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Gyors felállások
           </div>
@@ -77,7 +77,7 @@ export const TeamAndGuideView: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-xs">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
           <div className="flex items-center justify-between">
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Aktív posztkiosztás
@@ -115,7 +115,7 @@ export const TeamAndGuideView: React.FC = () => {
                     <select
                       value={assignedId}
                       onChange={(e) => assignRole(role, e.target.value)}
-                      className="bg-white text-slate-900 text-xs sm:text-sm font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 focus:outline-none focus:border-slate-900 cursor-pointer"
+                      className="bg-white text-slate-900 text-base sm:text-sm font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 focus:outline-none focus:border-slate-900 cursor-pointer"
                     >
                       {players.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -134,10 +134,10 @@ export const TeamAndGuideView: React.FC = () => {
 
       {/* Right: Roster Editor */}
       <div className="lg:col-span-6">
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xs">
           <div className="flex items-center justify-between">
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Csapatkeret & beszívezett posztok
+              Csapatkeret és beszívezett posztok
             </div>
             <button
               type="button"
@@ -160,7 +160,7 @@ export const TeamAndGuideView: React.FC = () => {
                     type="text"
                     value={p.name}
                     onChange={(e) => updatePlayer(p.id, e.target.value, p.preferredPositions)}
-                    className="bg-transparent text-sm font-bold text-slate-900 focus:outline-none focus:bg-white px-1.5 py-0.5 rounded border border-transparent focus:border-slate-300 w-44"
+                    className="bg-transparent text-base sm:text-sm font-bold text-slate-900 focus:outline-none focus:bg-white px-1.5 py-0.5 rounded border border-transparent focus:border-slate-300 w-44 max-w-full"
                     aria-label={`${p.name} neve`}
                   />
                   {players.length > 6 && (
@@ -210,7 +210,7 @@ export const TeamAndGuideView: React.FC = () => {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Új játékos neve..."
-                className="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
+                className="flex-1 min-w-0 bg-white border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
               />
               <button
                 type="submit"
